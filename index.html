@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Cash | Ludo Empire Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Rajdhani:wght@500;700&display=swap');
+        body { background: #020617; color: #f1f5f9; font-family: 'Rajdhani', sans-serif; overflow-x: hidden; }
+        .gold-gradient { background: linear-gradient(135deg, #fcd34d 0%, #b45309 100%); }
+        .glass-card { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        input { background: #000 !important; border: 1px solid #1e293b !important; color: white !important; outline: none; text-align: center; }
+        .hidden { display: none !important; }
+        
+        /* Animated Toast */
+        #toast { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 1000; }
+        #toast.show { top: 30px; }
+
+        @keyframes pulse-slow { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .animate-pulse-slow { animation: pulse-slow 2s infinite; }
+    </style>
+</head>
+<body class="p-6">
+
+    <div id="toast" class="glass-card px-8 py-4 rounded-full border-yellow-500/50 shadow-2xl flex items-center gap-3">
+        <i class="fas fa-info-circle text-yellow-500"></i>
+        <span id="toast-msg" class="text-xs font-black uppercase tracking-widest"></span>
+    </div>
+
+    <div id="step-1" class="max-w-md mx-auto mt-10">
+        <div class="text-center mb-8">
+            <h1 class="text-yellow-500 font-black text-3xl italic uppercase" style="font-family: 'Orbitron';">Add Cash</h1>
+            <p class="text-gray-500 text-[10px] tracking-[0.3em]">SECURE PAYMENT GATEWAY</p>
+        </div>
+
+        <div class="glass-card p-8 rounded-[3rem]">
+            <label class="text-xs font-bold text-gray-500 uppercase ml-2 tracking-widest">Deposit Amount (₹)</label>
+            <input id="dep-amount" type="number" placeholder="Min ₹10" class="w-full p-5 rounded-2xl mt-2 mb-6 text-xl font-mono">
+            
+            <div class="grid grid-cols-3 gap-3 mb-8">
+                <button onclick="setAmt(50)" class="bg-slate-900 border border-white/5 py-3 rounded-xl text-xs font-bold hover:border-yellow-500 transition-all">₹50</button>
+                <button onclick="setAmt(100)" class="bg-slate-900 border border-white/5 py-3 rounded-xl text-xs font-bold hover:border-yellow-500 transition-all">₹100</button>
+                <button onclick="setAmt(500)" class="bg-slate-900 border border-white/5 py-3 rounded-xl text-xs font-bold hover:border-yellow-500 transition-all">₹500</button>
+            </div>
+
+            <button onclick="goToStep2()" class="w-full py-5 gold-gradient text-black font-black rounded-2xl uppercase tracking-widest shadow-2xl active:scale-95 transition-all">Confirm Amount</button>
+        </div>
+    </div>
+
+    <div id="step-2" class="max-w-md mx-auto mt-5 hidden">
+        <div class="glass-card p-6 rounded-[3rem] text-center border-yellow-500/20">
+            <h2 class="text-yellow-500 font-bold mb-4 uppercase italic tracking-widest">Scan to Pay</h2>
+            
+            <div class="bg-white p-4 rounded-3xl inline-block mb-4 shadow-2xl">
+                <img id="qr-img" src="" class="w-48 h-48">
+            </div>
+            
+            <p class="text-[10px] text-gray-500 mb-6 uppercase tracking-widest">Amount to Pay: <span id="display-amt" class="text-yellow-500 font-black text-lg">₹0</span></p>
+
+            <div class="space-y-4 text-left">
+                <div>
+                    <label class="text-[9px] font-bold text-gray-500 uppercase ml-4">UTR / Transaction ID</label>
+                    <input id="utr-id" type="number" placeholder="12 Digit Transaction Number" class="w-full p-5 rounded-2xl">
+                </div>
+                <div>
+                    <label class="text-[9px] font-bold text-gray-500 uppercase ml-4">Your App Unique ID</label>
+                    <input id="user-unique-id" type="number" placeholder="Enter Your 5 Digit ID" class="w-full p-5 rounded-2xl">
+                </div>
+            </div>
+
+            <button onclick="submitDeposit()" class="w-full py-5 mt-8 gold-gradient text-black font-black rounded-2xl uppercase tracking-widest shadow-2xl active:scale-95 transition-all">Submit Transaction</button>
+            <button onclick="location.reload()" class="mt-4 text-[9px] text-gray-600 uppercase font-black tracking-widest">Cancel Payment</button>
+        </div>
+    </div>
+
+    <div id="step-3" class="max-w-md mx-auto mt-20 hidden text-center">
+        <div class="w-24 h-24 bg-yellow-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-yellow-500/20 animate-pulse-slow">
+            <i class="fas fa-history text-4xl text-yellow-500"></i>
+        </div>
+        <h2 class="text-3xl font-black text-white italic uppercase tracking-tighter">Payment Pending</h2>
+        <p class="text-gray-500 text-xs mt-4 px-10 leading-relaxed uppercase font-bold tracking-widest">Our team is verifying your transaction. Please wait for 5-15 minutes.</p>
+        <button onclick="window.location.href='user.html'" class="mt-12 px-10 py-4 bg-slate-950 border border-white/5 rounded-full text-[10px] font-black uppercase tracking-widest text-yellow-500 shadow-2xl">Return to Dashboard</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDx4Op4Z93ut30pIfnmSqW8EB4yrb772XA",
+            authDomain: "tiger-8249f.firebaseapp.com",
+            databaseURL: "https://tiger-8249f-default-rtdb.firebaseio.com",
+            projectId: "tiger-8249f",
+            storageBucket: "tiger-8249f.firebasestorage.app",
+            messagingSenderId: "1008257292905",
+            appId: "1:1008257292905:web:909e2557b73c89f4ee60f8"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let finalAmount = 0;
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function setAmt(val) { document.getElementById('dep-amount').value = val; }
+
+        function goToStep2() {
+            finalAmount = document.getElementById('dep-amount').value;
+            if(finalAmount < 10) return showToast("Min Deposit is ₹10!");
+            
+            document.getElementById('step-1').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+            document.getElementById('display-amt').innerText = "₹" + finalAmount;
+            
+            const myUPI = "6913542566@ybl"; // Replace with your actual UPI
+            document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=${myUPI}&pn=HimanshuElectronic&am=${finalAmount}&cu=INR`;
+            showToast("Scan QR to pay");
+        }
+
+        function submitDeposit() {
+            const utr = document.getElementById('utr-id').value;
+            const uid = document.getElementById('user-unique-id').value;
+
+            if(utr.length < 10) return showToast("Invalid UTR Number!");
+            if(uid.length < 4) return showToast("Invalid User ID!");
+
+            db.ref('deposits').push({
+                amount: Number(finalAmount),
+                utr: utr,
+                shortID: uid,
+                status: 'Pending',
+                timestamp: Date.now()
+            }).then(() => {
+                document.getElementById('step-2').classList.add('hidden');
+                document.getElementById('step-3').classList.remove('hidden');
+                showToast("Submission Successful");
+            });
+        }
+    </script>
+</body>
+</html>
